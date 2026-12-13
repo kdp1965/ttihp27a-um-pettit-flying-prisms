@@ -1,0 +1,41 @@
+{
+  "gds": "tt_um_pettit_calvin.gds",
+  "cell": "tt_um_pettit_calvin",
+  "lef": "tt_um_pettit_calvin.lef",
+  "origin": [
+    121.9,
+    6.0
+  ],
+  "box": [
+    121.9,
+    6.0,
+    157.9,
+    53.4
+  ],
+  "pixel": 0.6,
+  "pixels": [
+    60,
+    79
+  ],
+  "metal_pixels": 2756,
+  "rectangles": 392,
+  "merged_polygons": 22,
+  "metal_area_um2": 992.16,
+  "routing_obstruction": [
+    "Metal4",
+    121.9,
+    6.0,
+    157.9,
+    53.4
+  ],
+  "exclusions": [],
+  "clearance": 0.6,
+  "mode": "plate",
+  "extent": [
+    111.7,
+    6.0,
+    168.6,
+    53.7
+  ],
+  "nofill": "metal4"
+}

@@ -22,3 +22,6 @@ harden-*.log
 src/trial_*.json
 gds_render.png
 test/gl-icarus.log
+__pycache__
+gds_render_preview.svg
+precheck-*.log

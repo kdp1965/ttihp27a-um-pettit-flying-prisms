@@ -13,11 +13,31 @@
 
   "//": "PL_TARGET_DENSITY_PCT - You can increase this if Global Placement fails with error GPL-0302.",
   "//": "Users have reported that values up to 80 worked well for them.",
-  "//": "The synthesized area is 77% of the core, 89% once the placer has padded the pins.",
-  "PL_TARGET_DENSITY_PCT": 90,
+  "//": "The synthesized area is 80% of the core, and 95.5% of what the chip art leaves once the placer has padded the pins.",
+  "PL_TARGET_DENSITY_PCT": 98,
 
   "//": "The default strategy (DELAY 4) gives 37.9k um2, 150% of the tile; AREA 1 gives 22.4k (AREA 0 22.6k, AREA 2 22.6k, AREA 3 25.3k). The clock is slow.",
   "SYNTH_STRATEGY": "AREA 1",
+
+  "//": "Chip art: Calvin in Metal4 (macros/CALVIN, made by tools/chip_art.py), lower right, in the channel between the",
+  "//": "last two Metal4 power stripe pairs (x 118.03 to 161.83), on bare oxide. The picture's box is 121.9 6.0 157.9 53.4;",
+  "//": "grown by 0.6 um (the Metal4 wide-metal spacing) it is the keep-out used below. Two steps of",
+  "//": "librelane_plugin_chip_art.py: Project.ArtKeepout cuts the 14 standard-cell rows under the keep-out (no cells, no",
+  "//": "Metal1 rails), Project.ChipArt merges the cell into the GDS after stream-out, before the DRC. ROUTING_OBSTRUCTIONS",
+  "//": "keeps the router off Metal2 to Metal4 there. The rows and the obstructions must use the same rectangle: with the",
+  "//": "rows cut under the bare box, the first cell right of it had pins under the Metal2 obstruction (6 to 14 shorts).",
+  "//": "Without CHIP_ART_CUT_ROWS and with Metal4 alone obstructed, the picture lies over logic and costs no area (run h4).",
+  "meta": {
+    "version": 1,
+    "flow": "Classic",
+    "substituting_steps": {
+      "+OpenROAD.CutRows": "Project.ArtKeepout",
+      "+Magic.WriteLEF": "Project.ChipArt"
+    }
+  },
+  "CHIP_ART_JSON": "dir::../macros/CALVIN/art.json",
+  "CHIP_ART_CUT_ROWS": true,
+  "ROUTING_OBSTRUCTIONS": ["Metal2 121.3 5.4 158.5 54.0", "Metal3 121.3 5.4 158.5 54.0", "Metal4 121.3 5.4 158.5 54.0"],
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
@@ -25,7 +45,10 @@
   "CLOCK_PERIOD": 39,
 
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
-  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
+  "//": "Placement margin 0.05 instead of the template's 0.1: with 0.1 the flow puts a delay cell on almost every flop",
+  "//": "(127 cells, 2074 um2) and the design then either fails to legalize or to route around the chip art; 0.05 routed",
+  "//": "(worst hold slack +0.074 ns), 0 gave +0.025 ns.",
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.05,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
 
   "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",
