@@ -4,16 +4,17 @@
  *
  * Flying Prisms: a VGA screen saver (640x480 @ 60 Hz, 25.175 MHz pixel clock, Tiny VGA Pmod).
  *
- * Winged glass pyramids fly from the upper left to the lower right over a slowly drifting field of stars. Pulses of white light come in through
- * the right half of the top edge or the upper part of the right edge and cross the screen diagonally towards the lower left; the first prism in a pulse's way
- * splits it into a spectrum fan. Now and then a prism sends
- * the light at the viewer instead: a glint that grows into rings and floods the screen with colour.
+ * Winged glass pyramids fly from the upper left to the lower right over a slowly drifting field of stars.
+ * Pulses of white light come in through the right half of the top edge or the upper part of the right edge and
+ * cross the screen diagonally towards the lower left, or mirrored, from the upper left towards the lower right;
+ * the first prism in a pulse's way splits it into a spectrum fan. Now and then a prism sends the light at the
+ * viewer instead: a glint that grows into rings and floods the screen with colour.
  *
  * Everything is a function of the beam position and a handful of registers (no frame buffer, no ROM):
  *   k         frame counter: scroll offsets (2 and 3 pixels a frame by row, 1 line a frame), the wing flap
  *             and the drift of the stars
  *   lfsr      16-bit noise, sampled once a frame
- *   hq, bc    the light pulse: head line / 16 and its 45 degree line x + y = bc
+ *   hq, bc    the light pulse: head line / 16 and its 45 degree line x + y = bc (x mirrored when bdir is set)
  *   hit_y     where the pulse met a pyramid on its line (found during the scan, once a pulse)
  *   r         flash radius (grows 25% a frame), then the counter of the flood phase
  */
@@ -126,16 +127,21 @@ module tt_um_pettit_flying_prisms (
   // along it. The scan meets the line's pixels top to bottom, so the first pyramid pixel met is the hit.
   reg  [5:0] hq;            // head line / 16; 0 = no pulse
   reg  [9:0] bc;            // where the line crosses the top edge
+  reg        bdir;          // 1: mirrored, from the upper left towards the lower right
   reg        hit_valid;
   reg  [8:0] hit_y;
 
+  // Everything about the pulse is computed with bx for the column: a mirrored pulse is the same pulse on a
+  // mirrored screen.
+  wire [9:0]  bx = bdir ? 10'd639 - hc : hc;
+
   wire [9:0]  hit_x = bc - {1'b0, hit_y};
-  wire [10:0] dxs = {1'b0, hc} - {1'b0, hit_x};
+  wire [10:0] dxs = {1'b0, bx} - {1'b0, hit_x};
   wire [10:0] dys = {1'b0, vc} - {2'b0, hit_y};
   wire [9:0]  adx = dxs[10] ? -dxs[9:0] : dxs[9:0];
   wire [9:0]  ady = dys[10] ? -dys[9:0] : dys[9:0];
 
-  wire [11:0] ds  = {2'b0, hc} + {2'b0, vc} - {2'b0, bc};     // across the line, positive below it
+  wire [11:0] ds  = {2'b0, bx} + {2'b0, vc} - {2'b0, bc};     // across the line, positive below it
   wire [10:0] ads = ds[11] ? -ds[10:0] : ds[10:0];
   wire        on_line = ds == 12'd0;
 
@@ -184,6 +190,7 @@ module tt_um_pettit_flying_prisms (
   always @(posedge clk or negedge rst_n)
     if (!rst_n) begin
       hq <= 0;
+      bdir <= 0;
       bc <= 10'd400;
       hit_valid <= 0;
       hit_y <= 9'd200;
@@ -203,6 +210,7 @@ module tt_um_pettit_flying_prisms (
           hq <= 6'd1;
           bc <= {1'b0, lfsr[13:5]} + 10'd320;      // enters through the top edge at x = 320..639 or the
                                                    // right edge at y = 0..192
+          bdir <= lfsr[14];
           hit_valid <= 1'b0;
         end
 
