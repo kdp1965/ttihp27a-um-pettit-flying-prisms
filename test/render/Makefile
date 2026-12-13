@@ -1,6 +1,6 @@
 # Frames of the design as a monitor would show them, under Verilator.
 #   make            build the simulator
-#   make demo       out/demo.gif: seconds 5.5 to 10.5 after reset, untouched (two pulses split, one flash)
+#   make demo       out/demo.gif: seconds 35 to 40 after reset, untouched (two pulses split, one flash)
 #   make sheet      out/sheet.png: a contact sheet of the same flash
 #   make check      a simulated minute: every spectrum fan starts at a prism
 PY ?= ../../.venv/bin/python
@@ -16,11 +16,11 @@ out:
 	mkdir -p out
 
 demo: $(BIN) out
-	$(BIN) out/demo.raw 630 330 2
+	$(BIN) out/demo.raw 2400 2100 2
 	$(PY) raw2img.py out/demo.raw out/demo.gif
 
 sheet: $(BIN) out
-	$(BIN) out/sheet.raw 468 380 8
+	$(BIN) out/sheet.raw 2265 2177 8
 	$(PY) raw2img.py out/sheet.raw out/sheet.png --scale 0.5
 
 clean:

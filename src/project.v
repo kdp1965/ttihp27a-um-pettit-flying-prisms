@@ -5,7 +5,7 @@
  * Flying Prisms: a VGA screen saver (640x480 @ 60 Hz, 25.175 MHz pixel clock, Tiny VGA Pmod).
  *
  * Winged glass pyramids fly from the upper left to the lower right over a slowly drifting field of stars. Pulses of white light come in through
- * the top edge and cross the screen diagonally towards the lower left; the first prism in a pulse's way
+ * the right half of the top edge or the upper part of the right edge and cross the screen diagonally towards the lower left; the first prism in a pulse's way
  * splits it into a spectrum fan. Now and then a prism sends
  * the light at the viewer instead: a glint that grows into rings and floods the screen with colour.
  *
@@ -201,7 +201,8 @@ module tt_um_pettit_flying_prisms (
         if (hq != 6'd0) hq <= hq == 6'd40 ? 6'd0 : hq + 6'd1;
         else if (r == 12'd0 && (fire_beam || lfsr[4:0] == 5'd0)) begin
           hq <= 6'd1;
-          bc <= {1'b0, lfsr[13:5]} + 10'd128;      // enters through the top edge at x = 128..639
+          bc <= {1'b0, lfsr[13:5]} + 10'd320;      // enters through the top edge at x = 320..639 or the
+                                                   // right edge at y = 0..192
           hit_valid <= 1'b0;
         end
 
