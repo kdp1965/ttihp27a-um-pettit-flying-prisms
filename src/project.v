@@ -4,13 +4,14 @@
  *
  * Flying Prisms: a VGA screen saver (640x480 @ 60 Hz, 25.175 MHz pixel clock, Tiny VGA Pmod).
  *
- * Winged glass pyramids fly from the upper left to the lower right. Pulses of white light come in through
+ * Winged glass pyramids fly from the upper left to the lower right over a slowly drifting field of stars. Pulses of white light come in through
  * the top edge and cross the screen diagonally towards the lower left; the first prism in a pulse's way
  * splits it into a spectrum fan. Now and then a prism sends
  * the light at the viewer instead: a glint that grows into rings and floods the screen with colour.
  *
  * Everything is a function of the beam position and a handful of registers (no frame buffer, no ROM):
- *   k         frame counter: scroll offsets (2 and 3 pixels a frame by row, 1 line a frame) and the wing flap
+ *   k         frame counter: scroll offsets (2 and 3 pixels a frame by row, 1 line a frame), the wing flap
+ *             and the drift of the stars
  *   lfsr      16-bit noise, sampled once a frame
  *   hq, bc    the light pulse: head line / 16 and its 45 degree line x + y = bc
  *   hit_y     where the pulse met a pyramid on its line (found during the scan, once a pulse)
@@ -64,6 +65,18 @@ module tt_um_pettit_flying_prisms (
       lfsr <= {lfsr[14:0], lfsr[15] ^ lfsr[13] ^ lfsr[12] ^ lfsr[10]};
       if (tick && !freeze) k <= k + 12'd1;
     end
+
+  // ------------------------------------------------------------------ the stars
+  // A plane that drifts the same way as the prisms at an eighth of their speed (1 pixel in 4 frames, 1 line
+  // in 8). One row in four holds a star; a scramble of the row number is its column, colour and twinkle.
+  wire [9:0] stx = hc - k[11:2];
+  wire [8:0] sty = vc[8:0] - k[11:3];
+  wire [9:0] stm = {1'b0, sty} + {sty[7:0], 2'b0} + {sty[4:0], 5'b0};                   // 37 sty
+  wire [9:0] sth = stm ^ {sty[0], sty[1], sty[2], sty[3], sty[4], sty[5], sty[6], sty[7], sty[8], sty[4]};
+  wire [1:0] sts = sty[1:0] + sty[3:2] + sty[5:4] + sty[7:6] + {sty[8], stm[9]};
+  wire       star = stx[9:1] == sth[9:1] && (stx[0] == sth[0] || sth[3]) && sts == 2'd0;   // bright ones are 2 wide
+  wire       twinkle = k[5:4] == sth[1:0];
+  wire [5:0] star_rgb = twinkle ? 6'b01_01_01 : sth[3:2] == 2'd0 ? 6'b10_10_11 : sth[3] ? 6'b11_11_11 : 6'b10_10_10;
 
   // ------------------------------------------------------------------ the prisms
   // The plane is cut in 128 x 128 tiles that scroll; a hash of the tile number says whether it holds a prism
@@ -213,6 +226,7 @@ module tt_um_pettit_flying_prisms (
   reg [5:0] rgb;   // {r, g, b}
   always @* begin
     rgb = 6'b00_00_00;
+    if (star) rgb = star_rgb;
     if (spray) rgb = pal(spray_idx);
     if (beam_halo) rgb = 6'b01_01_10;
     if (beam_core) rgb = 6'b11_11_11;
