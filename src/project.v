@@ -60,8 +60,12 @@ module tt_um_pettit_flying_prisms (
   localparam [5:0] DARK_GRAY    = 6'b01_01_01;
   localparam [5:0] BLUISH_WHITE = 6'b10_10_11;
   localparam [5:0] HALO_BLUE    = 6'b01_01_10;   // the glow beside the white pulse
-  localparam [5:0] FACE_LIGHT   = 6'b01_11_11;   // the pyramid's lit left face
-  localparam [5:0] FACE_DARK    = 6'b00_01_11;   // its shaded right face
+  // The pyramid's two visible faces. The lit left face is always the same pale cyan; the shaded
+  // right face carries the hue of the glass.
+  localparam [5:0] FACE_LIGHT   = 6'b01_11_11;   // left face: pale cyan, close to white
+  localparam [5:0] FACE_BLUE    = 6'b00_01_11;   // right face of a blue prism
+  localparam [5:0] FACE_RED     = 6'b11_00_00;   // right face of a red prism
+  localparam [5:0] FACE_YELLOW  = 6'b11_11_00;   // right face of a yellow prism
 
   // The spectrum, by band number. Used by the fan, the flash rings and the full-screen colors.
   localparam [2:0] BAND_RED     = 3'd0;
@@ -92,6 +96,7 @@ module tt_um_pettit_flying_prisms (
   wire fire_flash_button = ui_in[1];   // every pulse that meets a prism becomes a flash
   wire no_random_flash   = ui_in[2];   // no random flashes (the button above still works)
   wire freeze_prisms     = ui_in[3];   // stop the frame counter: prisms, wings and stars stand still
+  wire [1:0] hue_select  = ui_in[5:4]; // right face of the prisms: 0 = random per prism, 1 = blue, 2 = red, 3 = yellow
 
   // ==================================================================================================
   // VGA timing: the scan position
@@ -236,6 +241,20 @@ module tt_um_pettit_flying_prisms (
   // the top two bits being 00 (a negative result has bit 7 set, 64 or more has bit 6 set).
   wire [7:0]  x_from_box        = {1'b0, x_in_tile} - {2'b0, box_offset_x};
   wire [7:0]  y_from_box        = {1'b0, y_in_tile} - {2'b0, box_offset_y};
+  // The hue of this tile's prism. Only the shaded right face shows it. With hue_select at 0, two
+  // more bits out of the tile's scramble decide it, so a prism keeps its hue for as long as it is on
+  // the screen: half of the prisms are blue, a quarter red and a quarter yellow. The bits are a mix
+  // that the position offsets above do not use on their own, so the hue does not follow where the
+  // prism sits in its tile. With hue_select at 1, 2 or 3 every prism has that one hue.
+  //
+  // Both cases are brought to the same two flags: not blue, and (if not blue) yellow rather than
+  // red. The fixed settings need no decoding for that: 1 = 2'b01 has bit 1 clear (blue), 2 = 2'b10
+  // has bit 1 set and bit 0 clear (red), 3 = 2'b11 has both set (yellow).
+  wire        random_hue        = hue_select == 2'b00;
+  wire        hue_not_blue      = random_hue ? (tile_scramble[6] ^ tile_scramble[1]) : hue_select[1];
+  wire        hue_is_yellow     = random_hue ? (tile_scramble[4] ^ tile_scramble[0]) : hue_select[0];
+  wire [5:0]  right_face_color  = !hue_not_blue ? FACE_BLUE : hue_is_yellow ? FACE_YELLOW : FACE_RED;
+
   wire        in_prism_box      = tile_has_prism && x_from_box[7:6] == 2'b00 && y_from_box[7:6] == 2'b00;
 
   // The prism is symmetric about the vertical line between box columns 31 and 32, so one half is
@@ -627,7 +646,7 @@ module tt_um_pettit_flying_prisms (
       color = wing_shaded ? LIGHT_GRAY : WHITE;
     else if (pyramid_pixel)
       color = pyramid_outline ? WHITE      :
-              on_left_half    ? FACE_LIGHT : FACE_DARK;
+              on_left_half    ? FACE_LIGHT : right_face_color;
 
     if (in_flash_disc && !flash_flooding)
       color = spectrum_color(ring_band);
@@ -662,6 +681,6 @@ module tt_um_pettit_flying_prisms (
   assign uio_oe  = 8'b0;            // the bidirectional pins are not used: all inputs
 
   // Inputs that are not used (keeps the linter quiet).
-  wire _unused = &{ena, uio_in, ui_in[7:4], 1'b0};
+  wire _unused = &{ena, uio_in, ui_in[7:6], 1'b0};
 
 endmodule

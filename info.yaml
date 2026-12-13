@@ -27,8 +27,8 @@ pinout:
   ui[1]: "Every hit flashes"
   ui[2]: "No random flashes"
   ui[3]: "Freeze the prisms"
-  ui[4]: ""
-  ui[5]: ""
+  ui[4]: "Prism hue bit 0"
+  ui[5]: "Prism hue bit 1"
   ui[6]: ""
   ui[7]: ""
 
