@@ -1,6 +1,6 @@
 # Frames of the design as a monitor would show them, under Verilator.
 #   make            build the simulator
-#   make demo       out/demo.gif: seconds 10 to 15 after reset, untouched (two pulses split, one flash)
+#   make demo       out/demo.gif: seconds 13 to 18 after reset, untouched (two pulses split, one flash)
 #   make sheet      out/sheet.png: a contact sheet of the same flash
 PY ?= ../../.venv/bin/python
 SRC = ../../src/project.v
@@ -15,11 +15,11 @@ out:
 	mkdir -p out
 
 demo: $(BIN) out
-	$(BIN) out/demo.raw 900 600 2
+	$(BIN) out/demo.raw 1100 800 2
 	$(PY) raw2img.py out/demo.raw out/demo.gif
 
 sheet: $(BIN) out
-	$(BIN) out/sheet.raw 800 690 10
+	$(BIN) out/sheet.raw 1050 940 10
 	$(PY) raw2img.py out/sheet.raw out/sheet.png --scale 0.5
 
 clean:

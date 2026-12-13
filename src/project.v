@@ -4,15 +4,16 @@
  *
  * Flying Prisms: a VGA screen saver (640x480 @ 60 Hz, 25.175 MHz pixel clock, Tiny VGA Pmod).
  *
- * Winged glass pyramids fly from the upper right to the lower left. Pulses of white light cross the screen
- * from the left; the first prism in a pulse's way splits it into a spectrum fan. Now and then a prism sends
+ * Winged glass pyramids fly from the upper left to the lower right. Pulses of white light come in through
+ * the top edge and cross the screen diagonally towards the lower left; the first prism in a pulse's way
+ * splits it into a spectrum fan. Now and then a prism sends
  * the light at the viewer instead: a glint that grows into rings and floods the screen with colour.
  *
  * Everything is a function of the beam position and a handful of registers (no frame buffer, no ROM):
  *   k         frame counter: scroll offsets (2 and 3 pixels a frame by row, 1 line a frame) and the wing flap
  *   lfsr      16-bit noise, sampled once a frame
- *   hq, by    the light pulse: head position / 16 and its line
- *   hit_x     where the pulse meets the first pyramid on its line (found during the scan of that line)
+ *   hq, bc    the light pulse: head line / 16 and its 45 degree line x + y = bc
+ *   hit_y     where the pulse meets the first pyramid on its line (found during the scan of every frame)
  *   r         flash radius (grows 25% a frame), then the counter of the flood phase
  */
 
@@ -71,7 +72,7 @@ module tt_um_pettit_flying_prisms (
   wire [3:0]  row  = v[10:7];
   wire [6:0]  ly   = v[6:0];
   wire [11:0] off  = {k[10:0], 1'b0} + (row[0] ? k : 12'd0);
-  wire [11:0] u    = {2'b0, hc} + off;
+  wire [11:0] u    = {2'b0, hc} - off;
   wire [4:0]  col  = u[11:7];
   wire [6:0]  lx   = u[6:0];
 
@@ -108,38 +109,46 @@ module tt_um_pettit_flying_prisms (
   wire       wshade = (wx[1:0] == 2'd3 && we[6:0] > {4'b0, th[3:1]}) || we[6:0] == {2'b0, wlim};
 
   // ------------------------------------------------------------------ the light pulse
-  reg  [5:0] hq;            // head position / 16; 0 = no pulse
-  reg  [8:0] by;            // its line
+  // It travels down the line x + y = bc: ds is the distance across the line, the line number the distance
+  // along it. The scan meets the line's pixels top to bottom, so the first pyramid pixel met is the hit.
+  reg  [5:0] hq;            // head line / 16; 0 = no pulse
+  reg  [9:0] bc;            // where the line crosses the top edge
   reg        hit_valid;
-  reg  [9:0] hit_x;
+  reg  [8:0] hit_y;
 
+  wire [9:0]  hit_x = bc - {1'b0, hit_y};
   wire [10:0] dxs = {1'b0, hc} - {1'b0, hit_x};
-  wire [10:0] dys = {1'b0, vc} - {2'b0, by};
+  wire [10:0] dys = {1'b0, vc} - {2'b0, hit_y};
   wire [9:0]  adx = dxs[10] ? -dxs[9:0] : dxs[9:0];
   wire [9:0]  ady = dys[10] ? -dys[9:0] : dys[9:0];
-  wire        line_by = dys == 11'd0;
 
-  wire [10:0] win    = {1'b0, hq, 4'b0} - {1'b0, hc};
-  wire        in_win = hq != 6'd0 && win[10:8] == 3'b000;    // the pulse is 256 pixels long
-  wire        past   = hit_valid && !dxs[10];                // right of the hit
-  wire        on_prism = hit_valid && hq >= hit_x[9:4];
+  wire [11:0] ds  = {2'b0, hc} + {2'b0, vc} - {2'b0, bc};     // across the line, positive below it
+  wire [10:0] ads = ds[11] ? -ds[10:0] : ds[10:0];
+  wire        on_line = ds == 12'd0;
 
-  wire [10:0] dy1 = dys + 11'd1;
-  wire beam_core = in_win && !past && dys[10:1] == 10'd0;
-  wire beam_halo = in_win && !past && dy1[10:2] == 9'd0;
+  wire [10:0] win    = {1'b0, hq, 4'b0} - {1'b0, vc};
+  wire        in_win = hq != 6'd0 && win[10:7] == 4'b0000;   // the pulse is 128 lines long
+  wire        past   = hit_valid && !dys[10];                // below the hit
+  wire        on_prism = hit_valid && {hq, 3'b0} >= hit_y;
 
-  // The spectrum fan: slopes -1/8 .. +1/4 from the hit point, six bands.
-  wire [5:0] fa  = dxs[9:4];
-  wire [7:0] fa3 = {2'b0, fa} + {1'b0, fa, 1'b0};
-  wire lt1 = ady < {4'b0, fa};
-  wire lt2 = ady < {3'b0, fa, 1'b0};
-  wire lt3 = ady < {2'b0, fa3};
-  wire lt4 = ady < {2'b0, fa, 2'b0};
-  wire fan_dither = dxs[9:7] == 3'd0 ? 1'b1 :
-                    dxs[9:8] == 2'd0 ? (hc[0] | vc[0]) :
-                    dxs[9]   == 1'b0 ? (hc[0] ^ vc[0]) : (hc[0] & vc[0]);
-  wire spray = in_win && past && (dys[10] ? lt2 : lt4) && fan_dither;
-  wire [2:0] spray_idx = dys[10] ? (lt1 ? 3'd1 : 3'd0) :
+  wire [11:0] ds1 = ds + 12'd1;
+  wire beam_core = in_win && !past && ds[11:1] == 11'd0;
+  wire beam_halo = in_win && !past && ds1[11:2] == 10'd0;
+
+  // The spectrum fan: fp is the distance from the hit along the line (in the same units as ds), the six bands
+  // lie between slopes -1/8 and +1/4 across it.
+  wire [11:0] fp  = {dys[10:0], 1'b0} - ds;
+  wire [6:0]  fa  = fp[10:4];
+  wire [8:0]  fa3 = {2'b0, fa} + {1'b0, fa, 1'b0};
+  wire lt1 = ads < {4'b0, fa};
+  wire lt2 = ads < {3'b0, fa, 1'b0};
+  wire lt3 = ads < {2'b0, fa3};
+  wire lt4 = ads < {2'b0, fa, 2'b0};
+  wire fan_dither = fp[10:8] == 3'd0 ? 1'b1 :
+                    fp[10:9] == 2'd0 ? (hc[0] | vc[0]) :
+                    fp[10]   == 1'b0 ? (hc[0] ^ vc[0]) : (hc[0] & vc[0]);
+  wire spray = in_win && past && !fp[11] && (ds[11] ? lt2 : lt4) && fan_dither;
+  wire [2:0] spray_idx = ds[11] ? (lt1 ? 3'd1 : 3'd0) :
                          lt1 ? 3'd2 : lt2 ? 3'd3 : lt3 ? 3'd4 : 3'd5;
 
   // ------------------------------------------------------------------ the flash
@@ -161,24 +170,24 @@ module tt_um_pettit_flying_prisms (
   always @(posedge clk or negedge rst_n)
     if (!rst_n) begin
       hq <= 0;
-      by <= 9'd240;
+      bc <= 10'd400;
       hit_valid <= 0;
-      hit_x <= 10'd320;
+      hit_y <= 9'd200;
       r <= 0;
     end else begin
       // The first pyramid pixel on the pulse's line, found again every frame (held during a flash: its centre).
-      if (line_by && vis && r == 12'd0 && (hc == 10'd0 || !hit_valid)) begin
-        if (pyr) begin
+      if (r == 12'd0) begin
+        if (on_line && vis && pyr && !hit_valid) begin
           hit_valid <= 1'b1;
-          hit_x <= hc;
-        end else if (hc == 10'd0) hit_valid <= 1'b0;
+          hit_y <= vc[8:0];
+        end else if (hc == 10'd0 && vc == 10'd0) hit_valid <= 1'b0;
       end
 
       if (tick) begin
-        if (hq != 6'd0) hq <= hq + 6'd1;
+        if (hq != 6'd0) hq <= hq == 6'd40 ? 6'd0 : hq + 6'd1;
         else if (r == 12'd0 && (fire_beam || lfsr[4:0] == 5'd0)) begin
           hq <= 6'd1;
-          by <= {lfsr[13] & ~(lfsr[12:9] == 4'hF), lfsr[12:5]};    // 0..479
+          bc <= {1'b0, lfsr[13:5]} + 10'd128;      // enters through the top edge at x = 128..639
           hit_valid <= 1'b0;
         end
 
