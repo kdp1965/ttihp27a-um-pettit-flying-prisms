@@ -19,7 +19,7 @@
   "//": "The default strategy (DELAY 4) gives 37.9k um2, 150% of the tile; AREA 1 gives 22.4k (AREA 0 22.6k, AREA 2 22.6k, AREA 3 25.3k). The clock is slow.",
   "SYNTH_STRATEGY": "AREA 1",
 
-  "//": "Chip art: Calvin in Metal4 (macros/CALVIN, made by tools/chip_art.py), lower right, in the channel between the",
+  "//": "Chip art: Calvin, the same picture on Metal1 to Metal4 (macros/CALVIN, tools/chip_art.py), lower right, between the",
   "//": "last two Metal4 power stripe pairs (x 118.03 to 161.83), on bare oxide. The picture's box is 121.9 6.0 157.9 53.4;",
   "//": "grown by 0.6 um (the Metal4 wide-metal spacing) it is the keep-out used below. Two steps of",
   "//": "librelane_plugin_chip_art.py: Project.ArtKeepout cuts the 14 standard-cell rows under the keep-out (no cells, no",

@@ -19,13 +19,13 @@ from librelane.steps.odb import OdbpyStep
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-METAL4 = (50, 0)   # GDS layer / datatype of Metal4 drawing
+GDS_LAYER = {"Metal1": (8, 0), "Metal2": (10, 0), "Metal3": (30, 0), "Metal4": (50, 0)}   # drawing layers
 KEEPOUT_GROW = 0.6  # um: the Metal4 wide-metal spacing, kept between the picture and any wire or cell
 
 
 def merge_art(gds_in, gds_out, art_gds, cell_name, origin):
     """Copies a GDS view and places the art cell in its top cell at the die
-    coordinates `origin` (um).  Returns the number of Metal4 shapes added."""
+    coordinates `origin` (um).  Returns the number of metal shapes added."""
     import klayout.db as kdb
     layout = kdb.Layout()
     layout.read(str(gds_in))
@@ -40,17 +40,19 @@ def merge_art(gds_in, gds_out, art_gds, cell_name, origin):
     x, y = (int(round(v / layout.dbu)) for v in origin)
     top.insert(kdb.CellInstArray(target.cell_index(), kdb.Trans(kdb.Vector(x, y))))
     layout.write(str(gds_out))
-    return target.shapes(layout.layer(*METAL4)).size()
+    return sum(target.shapes(layout.layer(*GDS_LAYER[name])).size() for name in GDS_LAYER)
 
 
-def patch_lef(lef_in, lef_out, design, box):
-    """Adds the art's box to the tile LEF as a Metal4 obstruction, so that the
-    Tiny Tapeout top-level router stays off the picture."""
+def patch_lef(lef_in, lef_out, design, box, layers):
+    """Adds the art's box to the tile LEF as an obstruction on every layer the
+    picture is drawn on, so that the Tiny Tapeout top-level router stays off it."""
     lines = open(lef_in).read().split("\n")
-    rect = [
-        "      LAYER Metal4 ;",
-        f"        RECT {box[0]:.3f} {box[1]:.3f} {box[2]:.3f} {box[3]:.3f} ;",
-    ]
+    rect = []
+    for layer in layers:
+        rect += [
+            f"      LAYER {layer} ;",
+            f"        RECT {box[0]:.3f} {box[1]:.3f} {box[2]:.3f} {box[3]:.3f} ;",
+        ]
     obs = next((i for i, line in enumerate(lines) if re.match(r"^\s*OBS\s*$", line)), None)
     if obs is not None:
         end = next(i for i in range(obs + 1, len(lines)) if re.match(r"^\s*END\s*$", lines[i]))
@@ -64,16 +66,17 @@ def patch_lef(lef_in, lef_out, design, box):
 
 @Step.factory.register()
 class ChipArt(Step):
-    """Merges a Metal4-only art cell (tools/chip_art.py: a bitmap on a 0.6 um
-    pixel grid that meets the Metal4 rules by construction) into every GDS
-    view after stream-out, and adds its box to the tile LEF as a Metal4
-    obstruction.
+    """Merges a metal-only art cell (tools/chip_art.py: a bitmap on a 0.6 um
+    pixel grid that meets the metal rules by construction, drawn on the
+    layers listed in art.json) into every GDS view after stream-out, and adds
+    its box to the tile LEF as an obstruction on each of those layers.
 
     The art is floating metal and exists only in the GDS: not in the ODB, the
     DEF or the netlist, so LVS has nothing to see.  The tile's own router is
     kept off the box by a ROUTING_OBSTRUCTIONS entry in src/config.json (the
-    "routing_obstruction" of art.json); the standard cells and the Metal1 to
-    Metal3 wiring under the picture stay where they are.
+    "routing_obstruction" of art.json).  With Metal4 alone, the standard cells
+    and the Metal1 to Metal3 wiring under the picture stay where they are; on
+    the lower layers it needs Project.ArtKeepout to empty the box first.
 
     Inserted with "+Magic.WriteLEF": "Project.ChipArt", which is before the
     DRC steps: they check the art in place."""
@@ -118,9 +121,9 @@ class ChipArt(Step):
         lef = state_in.get(DesignFormat.LEF.id)
         if lef is not None:
             out = os.path.join(self.step_dir, f"{design}.lef")
-            patch_lef(lef, out, design, info["box"])
+            patch_lef(lef, out, design, info["box"], info.get("layers", ["Metal4"]))
             views[DesignFormat.LEF] = Path(out)
-            done.append("lef: Metal4 OBS added")
+            done.append("lef: OBS added on " + " ".join(info.get("layers", ["Metal4"])))
         with open(os.path.join(self.step_dir, "chip_art.log"), "w") as f:
             f.write(f"{info['cell']} at {info['origin']}, box {info['box']}: {'; '.join(done)}\n")
         return views, {}
@@ -131,7 +134,7 @@ class ArtKeepout(OdbpyStep):
     """Cuts the standard-cell rows under the chip art's box (CHIP_ART_JSON,
     with CHIP_ART_CUT_ROWS) right after OpenROAD.CutRows and before the PDN:
     nothing is ever placed there (filler included) and no Metal1 rails are
-    drawn there, so the Metal4 picture lies on bare oxide.
+    drawn there, so the picture lies on bare oxide and can be drawn on Metal1 too.
     "+OpenROAD.CutRows": "Project.ArtKeepout"."""
 
     id = "Project.ArtKeepout"

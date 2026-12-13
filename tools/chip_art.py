@@ -34,6 +34,17 @@ import klayout.db as kdb
 
 LAYER_METAL4 = (50, 0)
 LAYER_NOFILL = (50, 23)
+# The layers the picture can be drawn on (--layers): drawing and fill-exclusion GDS layers, and the
+# rules the pixel grid has to meet: minimum width, space / notch, area, and the space next to a
+# wide line (nm, nm2; sg13cmos5l layout rules M1.a/b/d/e and Mn.a/b/d/e).  Metal4 alone is the
+# picture over logic; all four is the picture on bare oxide, where the rows under it are cut out
+# and the same pattern on every layer keeps the fill from showing through the slots.
+DRAW_LAYERS = {
+    "Metal1": {"gds": (8, 0),  "nofill": (8, 23),  "width": 160, "space": 180, "area": 90000,  "wide_space": 220},
+    "Metal2": {"gds": (10, 0), "nofill": (10, 23), "width": 200, "space": 210, "area": 144000, "wide_space": 240},
+    "Metal3": {"gds": (30, 0), "nofill": (30, 23), "width": 200, "space": 210, "area": 144000, "wide_space": 240},
+    "Metal4": {"gds": (50, 0), "nofill": (50, 23), "width": 200, "space": 210, "area": 144000, "wide_space": 240},
+}
 # the fill-exclusion markers of every layer that chip-level fill touches
 # (sg13cmos5l.lyp; precheck lists them all as valid): --nofill all
 NOFILL_ALL = {"Activ": (1, 23), "GatPoly": (5, 23), "Metal1": (8, 23), "Metal2": (10, 23), "Metal3": (30, 23), "Metal4": (50, 23)}
@@ -111,6 +122,7 @@ def main():
     ap.add_argument("--threshold", type=float, default=128)
     ap.add_argument("--no-disc", action="store_true", help="do not clip to the avatar's disc")
     ap.add_argument("--nofill", choices=("metal4", "all"), default="metal4", help="fill-exclusion markers over the box: Metal4 only, or every layer (for a box whose rows are cut out so nothing lies under the art)")
+    ap.add_argument("--layers", nargs="+", choices=list(DRAW_LAYERS), default=["Metal4"], help="the layers the picture is drawn on (the same pattern on each)")
     ap.add_argument("--cell", default="tt_um_pettit_calvin")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -142,7 +154,6 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     ly = kdb.Layout(); ly.dbu = 0.001
     cell = ly.create_cell(a.cell)
-    l_m4 = ly.layer(*LAYER_METAL4); l_nf = ly.layer(*LAYER_NOFILL)
     # The metal goes into the GDS as one rectangle per horizontal run of
     # pixels, never as merged polygons: a merged plate has holes (the eyes
     # inside the face), which GDS can only write as a boundary with cut lines
@@ -159,14 +170,15 @@ def main():
                 x1 = x
                 while x1 < w_px and mask[y, x1]:
                     x1 += 1
-                cell.shapes(l_m4).insert(kdb.Box(x * px, y * px, x1 * px, (y + 1) * px))
+                for layer_name in a.layers:
+                    cell.shapes(ly.layer(*DRAW_LAYERS[layer_name]["gds"])).insert(kdb.Box(x * px, y * px, x1 * px, (y + 1) * px))
                 rects += 1
                 x = x1
             else:
                 x += 1
-    reg = kdb.Region(cell.begin_shapes_rec(l_m4))
+    reg = kdb.Region(cell.begin_shapes_rec(ly.layer(*DRAW_LAYERS[a.layers[0]]["gds"])))
     reg.merge()                                # the merged view, for the checks and the report only
-    for lname, ld in (NOFILL_ALL.items() if a.nofill == "all" else [("Metal4", LAYER_NOFILL)]):
+    for lname, ld in (NOFILL_ALL.items() if a.nofill == "all" else [(n, DRAW_LAYERS[n]["nofill"]) for n in a.layers]):
         cell.shapes(ly.layer(*ld)).insert(kdb.Box(0, 0, w_px * px, h_px * px))
     gds = os.path.join(a.out, a.cell + ".gds")
     ly.write(gds)
@@ -175,25 +187,32 @@ def main():
     npoly = reg.count()
     area = reg.area() * 1e-6
     bbox = reg.bbox()
-    checks = {"M4.a width 0.20": reg.width_check(200, False, kdb.Region.Euclidian).count(),
-              "M4.b space/notch 0.21": reg.space_check(210, False, kdb.Region.Euclidian).count(),
-              "M4.d area 0.144": reg.with_area(0, 144000, False).count()}
+    # the same pattern is on every layer, so one region is checked against each layer's rules
+    checks = {}
     wide = reg.sized(-195).sized(195)
-    checks["M4.e wide 0.24"] = reg.separation_check(wide, 240, False, kdb.Region.Euclidian).count()
+    for layer_name in a.layers:
+        rule = DRAW_LAYERS[layer_name]
+        checks[f"{layer_name} width {rule['width'] / 1000}"] = reg.width_check(rule["width"], False, kdb.Region.Euclidian).count()
+        checks[f"{layer_name} space/notch {rule['space'] / 1000}"] = reg.space_check(rule["space"], False, kdb.Region.Euclidian).count()
+        checks[f"{layer_name} area {rule['area'] / 1e6}"] = reg.with_area(0, rule["area"], False).count()
+        checks[f"{layer_name} wide {rule['wide_space'] / 1000}"] = reg.separation_check(wide, rule["wide_space"], False, kdb.Region.Euclidian).count()
     for k, v in checks.items():
         print(f"  self-check {k}: {v} violations")
     if any(checks.values()):
-        raise SystemExit("the art violates a Metal4 rule it was meant to meet by construction")
+        raise SystemExit("the art violates a metal rule it was meant to meet by construction")
     lef = os.path.join(a.out, a.cell + ".lef")
     with open(lef, "w") as f:
         f.write("VERSION 5.8 ;\nBUSBITCHARS \"[]\" ;\nDIVIDERCHAR \"/\" ;\n\n")
         f.write(f"MACRO {a.cell}\n  CLASS BLOCK ;\n  ORIGIN 0 0 ;\n  FOREIGN {a.cell} 0 0 ;\n")
         f.write(f"  SIZE {w_px * a.pixel:.3f} BY {h_px * a.pixel:.3f} ;\n  SYMMETRY X Y ;\n")
-        f.write(f"  OBS\n      LAYER Metal4 ;\n        RECT 0 0 {w_px * a.pixel:.3f} {h_px * a.pixel:.3f} ;\n  END\nEND {a.cell}\n\nEND LIBRARY\n")
+        f.write("  OBS\n")
+        for layer_name in a.layers:
+            f.write(f"      LAYER {layer_name} ;\n        RECT 0 0 {w_px * a.pixel:.3f} {h_px * a.pixel:.3f} ;\n")
+        f.write(f"  END\nEND {a.cell}\n\nEND LIBRARY\n")
     info = {
         "gds": os.path.basename(gds), "cell": a.cell, "lef": os.path.basename(lef),   # relative to art.json: the repository is hardened in CI too
         "origin": [round(x0, 3), round(y0, 3)], "box": [round(x0, 3), round(y0, 3), round(x0 + w_px * a.pixel, 3), round(y0 + h_px * a.pixel, 3)],
-        "pixel": a.pixel, "pixels": [w_px, h_px], "metal_pixels": int(mask.sum()),
+        "layers": a.layers, "pixel": a.pixel, "pixels": [w_px, h_px], "metal_pixels": int(mask.sum()),
         "rectangles": rects, "merged_polygons": npoly, "metal_area_um2": round(area, 2),
         "routing_obstruction": ["Metal4", x0, y0, round(x0 + w_px * a.pixel, 3), round(y0 + h_px * a.pixel, 3)],
         "exclusions": a.exclude, "clearance": a.clearance, "mode": a.mode, "extent": [ex0, ey0, ex1, ey1], "nofill": a.nofill,
@@ -211,7 +230,7 @@ def main():
         img[max(gy0, 0):max(gy1, 0), max(gx0, 0):max(gx1, 0)] = (120, 30, 30)
     Image.fromarray(img[::-1, :, :]).save(os.path.join(a.out, "preview.png"))
     print(f"{a.cell}: {w_px} x {h_px} pixels of {a.pixel} um = {w_px * a.pixel:.1f} x {h_px * a.pixel:.1f} um at ({x0}, {y0}); "
-          f"{int(mask.sum())} metal pixels as {rects} rectangles ({npoly} merged polygons), {area:.0f} um2 of Metal4; disc centre/radius (px) {tuple(round(float(v), 1) for v in disc)}")
+          f"{int(mask.sum())} metal pixels as {rects} rectangles ({npoly} merged polygons), {area:.0f} um2 on each of {", ".join(a.layers)}; disc centre/radius (px) {tuple(round(float(v), 1) for v in disc)}")
     print(f"wrote {gds}, {lef}, art.json, preview.png")
 
 

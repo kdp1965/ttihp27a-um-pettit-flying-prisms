@@ -12,6 +12,12 @@
     157.9,
     53.4
   ],
+  "layers": [
+    "Metal1",
+    "Metal2",
+    "Metal3",
+    "Metal4"
+  ],
   "pixel": 0.6,
   "pixels": [
     60,

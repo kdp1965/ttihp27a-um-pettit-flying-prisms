@@ -9,6 +9,12 @@ MACRO tt_um_pettit_calvin
   SIZE 36.000 BY 47.400 ;
   SYMMETRY X Y ;
   OBS
+      LAYER Metal1 ;
+        RECT 0 0 36.000 47.400 ;
+      LAYER Metal2 ;
+        RECT 0 0 36.000 47.400 ;
+      LAYER Metal3 ;
+        RECT 0 0 36.000 47.400 ;
       LAYER Metal4 ;
         RECT 0 0 36.000 47.400 ;
   END
