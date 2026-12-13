@@ -1,7 +1,8 @@
 # Frames of the design as a monitor would show them, under Verilator.
 #   make            build the simulator
-#   make demo       out/demo.gif: seconds 13 to 18 after reset, untouched (two pulses split, one flash)
+#   make demo       out/demo.gif: seconds 5.5 to 10.5 after reset, untouched (two pulses split, one flash)
 #   make sheet      out/sheet.png: a contact sheet of the same flash
+#   make check      a simulated minute: every spectrum fan starts at a prism
 PY ?= ../../.venv/bin/python
 SRC = ../../src/project.v
 TOP = tt_um_pettit_flying_prisms
@@ -15,12 +16,18 @@ out:
 	mkdir -p out
 
 demo: $(BIN) out
-	$(BIN) out/demo.raw 1100 800 2
+	$(BIN) out/demo.raw 630 330 2
 	$(PY) raw2img.py out/demo.raw out/demo.gif
 
 sheet: $(BIN) out
-	$(BIN) out/sheet.raw 1050 940 10
+	$(BIN) out/sheet.raw 468 380 8
 	$(PY) raw2img.py out/sheet.raw out/sheet.png --scale 0.5
 
 clean:
 	rm -rf obj_dir out build.log
+
+# A simulated minute without flashes: every spectrum fan must start at a prism.
+check: $(BIN) out
+	$(BIN) out/check.raw 3600 0 1 0:4
+	$(PY) check_hits.py out/check.raw
+	rm out/check.raw

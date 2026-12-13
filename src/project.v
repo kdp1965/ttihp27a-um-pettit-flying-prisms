@@ -13,7 +13,7 @@
  *   k         frame counter: scroll offsets (2 and 3 pixels a frame by row, 1 line a frame) and the wing flap
  *   lfsr      16-bit noise, sampled once a frame
  *   hq, bc    the light pulse: head line / 16 and its 45 degree line x + y = bc
- *   hit_y     where the pulse meets the first pyramid on its line (found during the scan of every frame)
+ *   hit_y     where the pulse met a pyramid on its line (found during the scan, once a pulse)
  *   r         flash radius (grows 25% a frame), then the counter of the flood phase
  */
 
@@ -129,7 +129,8 @@ module tt_um_pettit_flying_prisms (
   wire [10:0] win    = {1'b0, hq, 4'b0} - {1'b0, vc};
   wire        in_win = hq != 6'd0 && win[10:7] == 4'b0000;   // the pulse is 128 lines long
   wire        past   = hit_valid && !dys[10];                // below the hit
-  wire        on_prism = hit_valid && {hq, 3'b0} >= hit_y;
+  wire [10:0] hwin = {1'b0, hq, 4'b0} - {2'b0, hit_y};
+  wire        on_prism = hit_valid && hwin[10:7] == 4'b0000;   // the pulse is still on the prism
 
   wire [11:0] ds1 = ds + 12'd1;
   wire beam_core = in_win && !past && ds[11:1] == 11'd0;
@@ -175,12 +176,12 @@ module tt_um_pettit_flying_prisms (
       hit_y <= 9'd200;
       r <= 0;
     end else begin
-      // The first pyramid pixel on the pulse's line, found again every frame (held during a flash: its centre).
-      if (r == 12'd0) begin
-        if (on_line && vis && pyr && !hit_valid) begin
-          hit_valid <= 1'b1;
-          hit_y <= vc[8:0];
-        end else if (hc == 10'd0 && vc == 10'd0) hit_valid <= 1'b0;
+      // The hit: the first pyramid pixel the scan meets on the part of the line the pulse is on right now.
+      // It is taken once a pulse and kept, so a prism that drifts onto the line behind or ahead of the pulse
+      // does nothing, and the fan keeps the place where the light really went through.
+      if (r == 12'd0 && on_line && vis && in_win && pyr && !hit_valid) begin
+        hit_valid <= 1'b1;
+        hit_y <= vc[8:0];
       end
 
       if (tick) begin
@@ -192,7 +193,7 @@ module tt_um_pettit_flying_prisms (
         end
 
         if (r != 12'd0) r <= r_grow[12] ? 12'd0 : r_grow[11:0];
-        else if (fire_flash || (!no_flash && on_prism && hq != 6'd0 && lfsr[13:6] == 8'd0)) r <= 12'd1;
+        else if (fire_flash || (!no_flash && on_prism && hq != 6'd0 && lfsr[11:6] == 6'd0)) r <= 12'd1;
       end
     end
 
@@ -217,8 +218,8 @@ module tt_um_pettit_flying_prisms (
     if (beam_core) rgb = 6'b11_11_11;
     if (wing && (left || !pyr)) rgb = wshade ? 6'b10_10_10 : 6'b11_11_11;
     else if (pyr) rgb = pedge ? 6'b11_11_11 : left ? 6'b01_11_11 : 6'b00_01_11;
-    if (in_disc) rgb = pal(ring_idx);
-    if (ray) rgb = 6'b11_11_11;
+    if (in_disc && !flood) rgb = pal(ring_idx);
+    if (ray && !flood) rgb = 6'b11_11_11;
     if (flood && flood_on) rgb = pal(flood_idx);
     if (!vis) rgb = 6'b00_00_00;
   end
