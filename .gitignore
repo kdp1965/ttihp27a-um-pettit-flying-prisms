@@ -16,3 +16,9 @@ test/render/obj_dir
 test/render/out
 test/render/build.log
 flying_prisms_demo.gif
+tt
+.venv-tt
+harden-*.log
+src/trial_*.json
+gds_render.png
+test/gl-icarus.log

@@ -35,7 +35,8 @@ VERILOG_SOURCES += $(PWD)/gate_level_netlist.v
 
 endif
 
-# Verilator (make SIM=verilator): the testbench has a delay; no waveform (FST needs an arm64 lz4 on this Mac)
+# Verilator (make SIM=verilator), RTL only: the testbench has a delay; no waveform (FST needs an arm64 lz4 on
+# this Mac). Gate level (GATES=yes) runs under Icarus: under Verilator the cell models never produce a sync pulse.
 ifeq ($(SIM),verilator)
 EXTRA_ARGS += --timing -Wno-fatal
 endif

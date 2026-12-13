@@ -13,7 +13,11 @@
 
   "//": "PL_TARGET_DENSITY_PCT - You can increase this if Global Placement fails with error GPL-0302.",
   "//": "Users have reported that values up to 80 worked well for them.",
-  "PL_TARGET_DENSITY_PCT": 60,
+  "//": "The synthesized area is 77% of the core, 89% once the placer has padded the pins.",
+  "PL_TARGET_DENSITY_PCT": 90,
+
+  "//": "The default strategy (DELAY 4) gives 37.9k um2, 150% of the tile; AREA 1 gives 22.4k (AREA 0 22.6k, AREA 2 22.6k, AREA 3 25.3k). The clock is slow.",
+  "SYNTH_STRATEGY": "AREA 1",
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
