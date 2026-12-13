@@ -1,0 +1,45 @@
+## How it works
+
+Flying Prisms is a VGA screen saver (640 x 480 at 60 Hz, 64 colours) in the spirit of the winged toasters of
+the 1990s. Glass pyramids with flapping wings fly from the upper right of the screen to the lower left. Pulses
+of white light cross the screen from left to right; when a pulse meets a prism it comes out the other side as
+a fan of red, orange, yellow, green, blue and violet. Once in a while a prism sends the light at the viewer
+instead: a glint appears on the prism, grows into coloured rings within half a second and floods the whole
+screen red, blue, green and orange before the prisms return.
+
+![A pulse meets a prism, the spectrum, then a flash (every 10th frame, from the RTL)](preview.png)
+
+There is no frame buffer and no ROM: every pixel is computed from the beam position and about 90 flip-flops.
+
+- **Prisms.** The plane is cut in 128 x 128 pixel tiles that scroll one line down a frame and 2 or 3 pixels
+  left (alternate rows). A hash of the tile number decides whether the tile holds a prism, where in the tile it
+  sits and the phase of its wing beat. The pyramid is drawn in 2:1 isometric view from two inequalities on the
+  distance to its centre line; a wing is a tapered blade with a sawtooth trailing edge, in four positions.
+- **Light pulse.** A pulse is a line number and a head position that advances 16 pixels a frame, 256 pixels
+  long. While its line is scanned, the first pyramid pixel on it is latched as the hit point: left of it the
+  pulse is white, right of it the fan opens with slopes from -1/8 to +1/4, six bands, dithered away with
+  distance.
+- **Flash.** An octagon centred on the hit point whose radius grows 25% a frame, in rings of the six colours
+  around a white core, with a thin cross of rays; when it has passed the screen, four flat colours of 8 frames
+  each.
+- **Chance.** A 16-bit LFSR running at the pixel clock, sampled once a frame, launches the pulses, picks their
+  line and decides the flashes.
+
+## How to test
+
+Connect a Tiny VGA Pmod to the output port and a monitor to it, set the clock to 25.175 MHz (25 MHz works) and
+reset. The picture runs by itself.
+
+| input | effect |
+|---|---|
+| `ui[0]` | fire a light pulse as soon as the previous one has left |
+| `ui[1]` | fire a flash now |
+| `ui[2]` | no random flashes (the full-screen colour changes can be unpleasant; `ui[1]` still works) |
+| `ui[3]` | freeze the prisms |
+
+`test/render` plays a monitor against the design under Verilator and writes the frames as a GIF or a contact
+sheet (`make demo`, `make sheet`).
+
+## External hardware
+
+[Tiny VGA Pmod](https://github.com/mole99/tiny-vga) on the output port, a VGA monitor.
