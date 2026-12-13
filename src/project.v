@@ -89,7 +89,7 @@ module tt_um_pettit_flying_prisms (
   // ==================================================================================================
 
   wire fire_pulse_button = ui_in[0];   // launch a light pulse as soon as the last one is gone
-  wire fire_flash_button = ui_in[1];   // start a flash now
+  wire fire_flash_button = ui_in[1];   // every pulse that meets a prism becomes a flash
   wire no_random_flash   = ui_in[2];   // no random flashes (the button above still works)
   wire freeze_prisms     = ui_in[3];   // stop the frame counter: prisms, wings and stars stand still
 
@@ -540,7 +540,14 @@ module tt_um_pettit_flying_prisms (
   //   a new pulse      1 chance in 32 per frame while none is in flight (one about every half second)
   //   a flash          1 chance in 64 per frame while a pulse is on a prism (about 3 a minute)
   wire        launch_pulse      = fire_pulse_button || noise[4:0] == 5'd0;
-  wire        random_flash      = !no_random_flash && pulse_on_prism && pulse_in_flight && noise[11:6] == 6'd0;
+  wire        random_flash      = !no_random_flash && noise[11:6] == 6'd0;
+
+  // A flash only ever starts where a pulse is passing through a prism, so it is always centered on a
+  // prism that is on the screen. The flash button does not start one by itself: it turns the odds
+  // into a certainty, so that every hit becomes a flash at the next frame. Held high it therefore
+  // gives one flash per hit, each at its own prism, and not the same flash over and over (the pulse
+  // has left the screen by the time a flash ends, so one hit cannot flash twice).
+  wire        start_flash       = pulse_on_prism && pulse_in_flight && (fire_flash_button || random_flash);
 
   // The pulse leaves the screen when its tail is past the bottom: head at line 640, tail at 512.
   localparam [5:0] PULSE_HEAD_LAST = 6'd40;
@@ -584,7 +591,7 @@ module tt_um_pettit_flying_prisms (
         // The flash: step it, or start one.
         if (flash_active)
           flash_radius <= flash_radius_next[12] ? 12'd0 : flash_radius_next[11:0];
-        else if (fire_flash_button || random_flash)
+        else if (start_flash)
           flash_radius <= 12'd1;
       end
     end

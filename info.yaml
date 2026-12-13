@@ -24,7 +24,7 @@ project:
 pinout:
   # Inputs
   ui[0]: "Fire a light pulse"
-  ui[1]: "Fire a flash"
+  ui[1]: "Every hit flashes"
   ui[2]: "No random flashes"
   ui[3]: "Freeze the prisms"
   ui[4]: ""

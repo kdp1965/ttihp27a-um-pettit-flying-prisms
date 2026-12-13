@@ -38,7 +38,7 @@ reset. The picture runs by itself.
 | input | effect |
 |---|---|
 | `ui[0]` | fire a light pulse as soon as the previous one has left |
-| `ui[1]` | fire a flash now |
+| `ui[1]` | every pulse that meets a prism becomes a flash |
 | `ui[2]` | no random flashes (the full-screen color changes can be unpleasant; `ui[1]` still works) |
 | `ui[3]` | freeze the prisms |
 
