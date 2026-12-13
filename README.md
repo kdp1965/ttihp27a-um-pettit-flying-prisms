@@ -5,6 +5,11 @@
 A VGA screen saver for Tiny Tapeout (IHP, one tile): winged glass pyramids fly across the screen, pulses of
 white light split into spectra when they meet one, and now and then a prism flashes the light at the viewer.
 
+![A pulse of white light meets a prism and leaves it as a spectrum (a frame from the RTL)](docs/screenshot.png)
+
+**[Watch it run in the VGA Playground](https://vga-playground.com/?repo=https://github.com/kdp1965/ttihp27a-um-pettit-flying-prisms)**
+(the Verilog of this repository, simulated in the browser).
+
 - [Read the documentation for project](docs/info.md)
 - `cd test && make SIM=verilator` runs the cocotb bench (sync timing, a frame of picture)
 - `cd test/render && make demo` renders `out/demo.gif` from the RTL under Verilator
