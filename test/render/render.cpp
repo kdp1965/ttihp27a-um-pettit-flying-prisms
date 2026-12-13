@@ -31,7 +31,7 @@ int main(int argc, char **argv) {
     int r = (o & 1) << 1 | (o >> 4 & 1), g = (o >> 1 & 1) << 1 | (o >> 5 & 1), b = (o >> 2 & 1) << 1 | (o >> 6 & 1);
     hcnt++;
     if (frame >= 0 && x >= 0 && x < 640 && y >= 0 && y < 480) { img[y * 640 + x] = r << 4 | g << 2 | b; }
-    else if (frame >= 0 && (r | g | b)) lit++;          // colour outside the visible area
+    else if (frame >= 0 && (r | g | b)) lit++;          // color outside the visible area
     x++;
     if (hs && !ph) {                                    // end of the horizontal sync pulse
       x = -47; y++; hlen = hcnt; hcnt = 0; vcnt++;

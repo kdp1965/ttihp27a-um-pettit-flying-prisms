@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_hits.py IN.raw : every frame that shows fan colours must have had, within the last 12 frames, a frame
+"""check_hits.py IN.raw : every frame that shows fan colors must have had, within the last 12 frames, a frame
 where the fan's topmost pixel was within 40 pixels of a pyramid pixel (the fan starts at a prism)."""
 import sys
 W, H = 640, 480

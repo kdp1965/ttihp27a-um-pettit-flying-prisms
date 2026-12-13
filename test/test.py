@@ -56,7 +56,7 @@ async def test_picture(dut):
     await RisingEdge(dut.vsync)       # the frame counter has moved, a pulse is on its way
     for _ in range(2):
         await RisingEdge(dut.hsync)   # line 493 starts 48 clocks after this edge
-    x, y, lit, outside, colours = -47, -31, 0, 0, set()
+    x, y, lit, outside, colors = -47, -31, 0, 0, set()
     prev = 1
     while y < 480:
         await RisingEdge(dut.clk)
@@ -65,13 +65,13 @@ async def test_picture(dut):
         if rgb:
             if 0 <= x < 640 and 0 <= y < 480:
                 lit += 1
-                colours.add(rgb)
+                colors.add(rgb)
             else:
                 outside += 1
         x += 1
         if hs and not prev:
             x, y = -47, y + 1
         prev = hs
-    dut._log.info(f"{lit} lit pixels, {len(colours)} colours, {outside} outside the picture")
+    dut._log.info(f"{lit} lit pixels, {len(colors)} colors, {outside} outside the picture")
     assert outside == 0
-    assert lit > 2000 and len(colours) >= 4
+    assert lit > 2000 and len(colors) >= 4

@@ -8,7 +8,7 @@
  * Pulses of white light come in through the right half of the top edge or the upper part of the right edge and
  * cross the screen diagonally towards the lower left, or mirrored, from the upper left towards the lower right;
  * the first prism in a pulse's way splits it into a spectrum fan. Now and then a prism sends the light at the
- * viewer instead: a glint that grows into rings and floods the screen with colour.
+ * viewer instead: a glint that grows into rings and floods the screen with color.
  *
  * There is no frame buffer and no ROM. Every pixel is a combinational function of the scan position
  * (pixel_x, pixel_y) and a handful of registers that change once a frame:
@@ -20,10 +20,10 @@
  *   pulse_diagonal   the 45 degree line it travels on: beam_x + pixel_y = pulse_diagonal
  *   pulse_mirrored   the pulse comes from the upper left instead of the upper right
  *   hit_valid, hit_y where the pulse met a pyramid on its line (found during the scan, once a pulse)
- *   flash_radius     the flash: its radius while it grows, then a counter for the full-screen colours
+ *   flash_radius     the flash: its radius while it grows, then a counter for the full-screen colors
  *
  * Coordinates: x grows to the right, y grows DOWN the screen (line 0 is the top line), as the scan goes.
- * Colours are 6 bits, {red[1:0], green[1:0], blue[1:0]}.
+ * Colors are 6 bits, {red[1:0], green[1:0], blue[1:0]}.
  */
 
 `default_nettype none
@@ -53,17 +53,17 @@ module tt_um_pettit_flying_prisms (
   localparam [9:0] V_SYNC_END   = 10'd492;   // 2 lines of sync pulse, then 33 of back porch
   localparam [9:0] V_LAST       = 10'd524;
 
-  // Colours, {red, green, blue}, 2 bits each.
+  // Colors, {red, green, blue}, 2 bits each.
   localparam [5:0] BLACK        = 6'b00_00_00;
   localparam [5:0] WHITE        = 6'b11_11_11;
-  localparam [5:0] LIGHT_GREY   = 6'b10_10_10;
-  localparam [5:0] DARK_GREY    = 6'b01_01_01;
+  localparam [5:0] LIGHT_GRAY   = 6'b10_10_10;
+  localparam [5:0] DARK_GRAY    = 6'b01_01_01;
   localparam [5:0] BLUISH_WHITE = 6'b10_10_11;
   localparam [5:0] HALO_BLUE    = 6'b01_01_10;   // the glow beside the white pulse
   localparam [5:0] FACE_LIGHT   = 6'b01_11_11;   // the pyramid's lit left face
   localparam [5:0] FACE_DARK    = 6'b00_01_11;   // its shaded right face
 
-  // The spectrum, by band number. Used by the fan, the flash rings and the full-screen colours.
+  // The spectrum, by band number. Used by the fan, the flash rings and the full-screen colors.
   localparam [2:0] BAND_RED     = 3'd0;
   localparam [2:0] BAND_ORANGE  = 3'd1;
   localparam [2:0] BAND_YELLOW  = 3'd2;
@@ -72,15 +72,15 @@ module tt_um_pettit_flying_prisms (
   localparam [2:0] BAND_VIOLET  = 3'd5;
   localparam [2:0] BAND_WHITE   = 3'd6;
 
-  function [5:0] spectrum_colour(input [2:0] band);
+  function [5:0] spectrum_color(input [2:0] band);
     case (band)
-      BAND_RED:    spectrum_colour = 6'b11_00_00;
-      BAND_ORANGE: spectrum_colour = 6'b11_10_00;
-      BAND_YELLOW: spectrum_colour = 6'b11_11_00;
-      BAND_GREEN:  spectrum_colour = 6'b00_11_00;
-      BAND_BLUE:   spectrum_colour = 6'b00_01_11;
-      BAND_VIOLET: spectrum_colour = 6'b10_00_11;
-      default:     spectrum_colour = WHITE;
+      BAND_RED:    spectrum_color = 6'b11_00_00;
+      BAND_ORANGE: spectrum_color = 6'b11_10_00;
+      BAND_YELLOW: spectrum_color = 6'b11_11_00;
+      BAND_GREEN:  spectrum_color = 6'b00_11_00;
+      BAND_BLUE:   spectrum_color = 6'b00_01_11;
+      BAND_VIOLET: spectrum_color = 6'b10_00_11;
+      default:     spectrum_color = WHITE;
     endcase
   endfunction
 
@@ -159,7 +159,7 @@ module tt_um_pettit_flying_prisms (
   wire [8:0] star_plane_y = pixel_y[8:0] - frame_count[11:3];   // drift: 1 line per 8 frames
 
   // Where is the star of this row? There is no table: the row number is scrambled into a 10-bit number
-  // that looks unrelated to its neighbours'. Two cheap steps, an addition and an exclusive-or:
+  // that looks unrelated to its neighbors'. Two cheap steps, an addition and an exclusive-or:
   //   1. multiply the row number by 37 (37 = 1 + 4 + 32, so three shifted copies added), keep 10 bits
   //   2. exclusive-or with the row number written backwards (bit 0 first)
   // The multiplication spreads the low bits upwards, the reversal brings the high bits down.
@@ -178,7 +178,7 @@ module tt_um_pettit_flying_prisms (
   // The scramble is used three times over:
   //   all 10 bits  the star's column on the plane
   //   bit 3        a bright star: white, and two pixels wide (the column's lowest bit is then ignored)
-  //   bits 3:2     the colour of the others: 00 bluish, 01 light grey
+  //   bits 3:2     the color of the others: 00 bluish, 01 light gray
   //   bits 1:0     which quarter of each 64-frame period (about a second) the star dims: the twinkle
   wire       star_is_bright    = star_scramble[3];
   wire       star_column_match = star_plane_x[9:1] == star_scramble[9:1] &&
@@ -186,9 +186,9 @@ module tt_um_pettit_flying_prisms (
   wire       star_pixel        = star_column_match && star_row_has_star;
 
   wire       star_is_dimmed    = frame_count[5:4] == star_scramble[1:0];
-  wire [5:0] star_colour       = star_is_dimmed              ? DARK_GREY    :
+  wire [5:0] star_color        = star_is_dimmed              ? DARK_GRAY    :
                                  star_scramble[3:2] == 2'b00 ? BLUISH_WHITE :
-                                 star_is_bright              ? WHITE        : LIGHT_GREY;
+                                 star_is_bright              ? WHITE        : LIGHT_GRAY;
 
   // ==================================================================================================
   // The prisms: which one, if any, is under this pixel
@@ -200,7 +200,7 @@ module tt_um_pettit_flying_prisms (
   //
   // As with the stars, the scroll is subtracted from the scan position to find the pixel's position on
   // the plane. Vertically the plane moves 1 line a frame. Horizontally even tile rows move 2 pixels a
-  // frame and odd tile rows 3, so neighbouring rows overtake each other. (The horizontal scroll depends
+  // frame and odd tile rows 3, so neighboring rows overtake each other. (The horizontal scroll depends
   // on the tile row, so the row has to be worked out first.)
   //
   // The plane is 2048 lines high (16 tile rows) and 4096 pixels wide (32 tile columns) and repeats.
@@ -239,7 +239,7 @@ module tt_um_pettit_flying_prisms (
   wire        in_prism_box      = tile_has_prism && x_from_box[7:6] == 2'b00 && y_from_box[7:6] == 2'b00;
 
   // The prism is symmetric about the vertical line between box columns 31 and 32, so one half is
-  // computed and mirrored. sprite_half_x is the distance from that centre line, 0 (next to it) to 31
+  // computed and mirrored. sprite_half_x is the distance from that center line, 0 (next to it) to 31
   // (the box edge): on the right half (columns 32..63) it is the low 5 bits as they are, on the left
   // half (columns 0..31) the low 5 bits inverted (31 - column).
   wire        on_left_half      = ~x_from_box[5];
@@ -252,7 +252,7 @@ module tt_um_pettit_flying_prisms (
   //
   // A square pyramid seen in 2:1 isometric view (the usual "video game" view, where an edge of the
   // square base runs 2 pixels sideways for each pixel down). In box coordinates, with X the signed
-  // distance from the centre line:
+  // distance from the center line:
   //
   //                     apex (0, 12)
   //                        /|\
@@ -279,7 +279,7 @@ module tt_um_pettit_flying_prisms (
   wire        pyramid_pixel     = in_prism_box && {1'b0, sprite_y} >= pyramid_top_y
                                                && sprite_y <= pyramid_bottom_y;
 
-  // A white outline: the ridge between the two faces (next to the centre line) and the pixels exactly
+  // A white outline: the ridge between the two faces (next to the center line) and the pixels exactly
   // on the two edge lines.
   wire        pyramid_outline   = sprite_half_x == 5'd0 || {1'b0, sprite_y} == pyramid_top_y
                                                         || sprite_y == pyramid_bottom_y;
@@ -288,7 +288,7 @@ module tt_um_pettit_flying_prisms (
   // The wings
   // ==================================================================================================
   //
-  // A wing is a tapered blade that starts 10 pixels from the centre line (on the pyramid's face, near
+  // A wing is a tapered blade that starts 10 pixels from the center line (on the pyramid's face, near
   // the base) and runs out to the edge of the box, 22 pixels long. It is described along its length:
   //
   //   wing_span        0 at the root .. 21 at the tip
@@ -309,7 +309,7 @@ module tt_um_pettit_flying_prisms (
   //
   // Both wings beat together (the sprite is mirrored), each prism at its own phase.
 
-  localparam [4:0] WING_ROOT_X      = 5'd10;   // distance from the centre line where the wing starts
+  localparam [4:0] WING_ROOT_X      = 5'd10;   // distance from the center line where the wing starts
   localparam [7:0] WING_ROOT_Y      = 8'd34;   // box line of the leading edge at the root
   localparam [3:0] WING_ROOT_CHORD  = 4'd14;
 
@@ -342,7 +342,7 @@ module tt_um_pettit_flying_prisms (
                                                && !below_leading_edge[7]                        // not above it
                                                && below_leading_edge[6:0] <= {2'b0, wing_depth};
 
-  // Light grey shading on the white wing:
+  // Light gray shading on the white wing:
   //   feather lines   the last column of each 4-pixel feather, on the lower half of the chord only
   //   trailing edge   the lowest pixel of every column, an outline against the pyramid's light face
   wire        wing_feather_line  = feather_step == 2'd3 && below_leading_edge[6:0] > {4'b0, wing_chord[3:1]};
@@ -414,13 +414,13 @@ module tt_um_pettit_flying_prisms (
   // The spectrum fan ("spray")
   // ==================================================================================================
   //
-  // Beyond the prism the light continues in the same direction, spread out into colours. Seen from the
+  // Beyond the prism the light continues in the same direction, spread out into colors. Seen from the
   // hit point, a pixel has
   //
   //   fan_along     how far it is along the pulse's direction of travel
   //   across_line   how far it is to the side of the pulse's line (already computed above)
   //
-  // and the colour depends only on the RATIO of the two, the angle off the line: a band of the fan is
+  // and the color depends only on the RATIO of the two, the angle off the line: a band of the fan is
   // a wedge between two fixed slopes. No division is needed, because "across / along < n/16" is the
   // same as "across < n x along / 16", and along / 16 is a shift.
   //
@@ -445,7 +445,7 @@ module tt_um_pettit_flying_prisms (
   wire        within_3_steps    = across_line_abs < {2'b0, fan_step_times_3};
   wire        within_4_steps    = across_line_abs < {2'b0, fan_step, 2'b0};
 
-  // The fan is not centred on the pulse's line: glass bends all the light one way and the violet end
+  // The fan is not centered on the pulse's line: glass bends all the light one way and the violet end
   // most, so it covers 2 steps on one side of the line (slope up to 1/8) and 4 steps on the other
   // (slope up to 1/4), red at the first edge and violet at the last:
   //
@@ -458,7 +458,7 @@ module tt_um_pettit_flying_prisms (
                                   within_2_steps    ? BAND_GREEN  :
                                   within_3_steps    ? BAND_BLUE   : BAND_VIOLET;
 
-  // The fan fades with distance. There are only four levels of each colour, so the fading is done by
+  // The fan fades with distance. There are only four levels of each color, so the fading is done by
   // leaving pixels out in a fixed pattern: all pixels up to 256 units along, 3 in 4 up to 512, every
   // other one (a checkerboard) up to 1024, 1 in 4 beyond.
   wire        fan_fade_pattern  = fan_along[10:8] == 3'd0 ? 1'b1                      :
@@ -474,7 +474,7 @@ module tt_um_pettit_flying_prisms (
   // ==================================================================================================
   //
   // Light sent straight at the viewer: a glint at the hit point that grows until it covers the screen,
-  // then the whole screen in four colours, then back to the prisms. One register runs both phases:
+  // then the whole screen in four colors, then back to the prisms. One register runs both phases:
   //
   //   flash_radius = 0            no flash
   //   1 .. 2047                   growing: this is the radius in pixels, 25% larger every frame
@@ -510,17 +510,17 @@ module tt_um_pettit_flying_prisms (
   wire [2:0]  ring_band         = ring_number >= 6'd6 ? BAND_WHITE : ring_number[2:0];
 
   // Four thin white rays, a cross through the hit point reaching twice the radius: the pixels within 1
-  // of the horizontal or the vertical through the centre (the smaller distance is 0 or 1).
+  // of the horizontal or the vertical through the center (the smaller distance is 0 or 1).
   wire        flash_ray_pixel   = flash_active && smaller_distance[9:1] == 9'd0
                                                && {3'b0, larger_distance} < {flash_radius, 1'b0};
 
-  // The flood: bits 10:9 of the counter step through four colours, 8 frames each.
+  // The flood: bits 10:9 of the counter step through four colors, 8 frames each.
   wire [1:0]  flood_step        = flash_radius[10:9];
   wire [2:0]  flood_band        = flood_step == 2'd0 ? BAND_RED   :
                                   flood_step == 2'd1 ? BAND_BLUE  :
                                   flood_step == 2'd2 ? BAND_GREEN : BAND_ORANGE;
 
-  // The last 4 frames of the flood dissolve back to the picture: the colour is drawn on every other
+  // The last 4 frames of the flood dissolve back to the picture: the color is drawn on every other
   // pixel only, and in the first 2 of those frames also on half of the remaining ones (3 pixels in 4).
   wire        flood_dissolving  = flash_radius[10:8] == 3'd7;
   wire        checkerboard      = pixel_x[0] ^ pixel_y[0];
@@ -560,7 +560,7 @@ module tt_um_pettit_flying_prisms (
       // It only counts on the part of the line the pulse is on right now (in_pulse_window), and it is
       // taken once a pulse and then kept: a prism that drifts onto the line behind or ahead of the
       // pulse does nothing, and the fan keeps the place where the light really went through. During a
-      // flash the hit point is the flash's centre and must not move.
+      // flash the hit point is the flash's center and must not move.
       if (!flash_active && on_pulse_line && visible && in_pulse_window && pyramid_pixel && !hit_valid) begin
         hit_valid <= 1'b1;
         hit_y     <= pixel_y[8:0];
@@ -569,7 +569,7 @@ module tt_um_pettit_flying_prisms (
       if (frame_tick) begin
 
         // The pulse: move the head down 16 lines, or launch a new one. No launch during a flash,
-        // because the flash is centred on the old pulse's hit point.
+        // because the flash is centered on the old pulse's hit point.
         if (pulse_in_flight)
           pulse_head <= pulse_head == PULSE_HEAD_LAST ? 6'd0 : pulse_head + 6'd1;
         else if (!flash_active && launch_pulse) begin
@@ -590,7 +590,7 @@ module tt_um_pettit_flying_prisms (
     end
 
   // ==================================================================================================
-  // The colour of this pixel
+  // The color of this pixel
   // ==================================================================================================
   //
   // Painted back to front: each line below overrides the ones above it, so the last one that applies
@@ -599,40 +599,40 @@ module tt_um_pettit_flying_prisms (
 
   wire        wing_in_front     = wing_pixel && (on_left_half || !pyramid_pixel);
 
-  reg  [5:0]  colour;   // {red, green, blue}
+  reg  [5:0]  color;   // {red, green, blue}
 
   always @* begin
-    colour = BLACK;
+    color = BLACK;
 
     if (star_pixel)
-      colour = star_colour;
+      color = star_color;
 
     if (fan_pixel)
-      colour = spectrum_colour(fan_band);
+      color = spectrum_color(fan_band);
 
     if (pulse_halo_pixel)
-      colour = HALO_BLUE;
+      color = HALO_BLUE;
 
     if (pulse_core_pixel)
-      colour = WHITE;
+      color = WHITE;
 
     if (wing_in_front)
-      colour = wing_shaded ? LIGHT_GREY : WHITE;
+      color = wing_shaded ? LIGHT_GRAY : WHITE;
     else if (pyramid_pixel)
-      colour = pyramid_outline ? WHITE      :
-               on_left_half    ? FACE_LIGHT : FACE_DARK;
+      color = pyramid_outline ? WHITE      :
+              on_left_half    ? FACE_LIGHT : FACE_DARK;
 
     if (in_flash_disc && !flash_flooding)
-      colour = spectrum_colour(ring_band);
+      color = spectrum_color(ring_band);
 
     if (flash_ray_pixel && !flash_flooding)
-      colour = WHITE;
+      color = WHITE;
 
     if (flash_flooding && flood_pixel)
-      colour = spectrum_colour(flood_band);
+      color = spectrum_color(flood_band);
 
     if (!visible)
-      colour = BLACK;       // the monitor needs black during blanking
+      color = BLACK;       // the monitor needs black during blanking
   end
 
   // ==================================================================================================
@@ -648,7 +648,7 @@ module tt_um_pettit_flying_prisms (
     if (!rst_n)
       vga_pins <= 8'b1000_1000;     // both syncs idle high, black
     else
-      vga_pins <= {hsync, colour[0], colour[2], colour[4], vsync, colour[1], colour[3], colour[5]};
+      vga_pins <= {hsync, color[0], color[2], color[4], vsync, color[1], color[3], color[5]};
 
   assign uo_out  = vga_pins;
   assign uio_out = 8'b0;
